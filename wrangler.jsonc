@@ -9,7 +9,7 @@
 		"binding": "ASSETS",
 		// Landings go through the Worker so it can count visits (src/worker.ts).
 		// Keep in sync with specialLandings in src/lib/links.ts.
-		"run_worker_first": ["/42", "/aws-nerdearla", "/mwc"]
+		"run_worker_first": ["/42", "/aws-nerdearla", "/ia", "/mwc"]
 	},
 	"routes": [{ "pattern": "midu.link", "custom_domain": true }],
 	// Click analytics. The table is created on first use (src/lib/db.ts).

@@ -16,6 +16,12 @@ export type SpecialLanding = {
 
 export const specialLandings: SpecialLanding[] = [
 	{
+		slug: 'ia',
+		url: 'https://midu.link/ia',
+		label: '10 cursos gratuitos para aprender Inteligencia Artificial',
+		created: '2026-11-30',
+	},
+	{
 		slug: 'mwc',
 		url: 'https://midu.link/mwc',
 		label: 'Taller midudev · Upskilling Week MWC (BCN, Lleida, Girona, Tarragona)',
