@@ -30,9 +30,9 @@ async function query<T = Row>(sql: string, ...args: string[]): Promise<T[]> {
 	}
 }
 
-/** UTC calendar day as YYYY-MM-DD. */
+/** Calendar day in Madrid, so the daily counters reset at local midnight. */
 export function utcDay(date = new Date()): string {
-	return date.toISOString().slice(0, 10);
+	return date.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' });
 }
 
 /**
