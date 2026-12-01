@@ -1,4 +1,5 @@
 import { handle } from '@astrojs/cloudflare/handler';
+import { isBot } from './lib/bots';
 import { recordClick } from './lib/db';
 import { linksBySlug, specialLandingSlugs } from './lib/links';
 
@@ -48,9 +49,12 @@ export default {
 			// Hot path: answer the 302 without booting Astro's router and count
 			// the click after the response is sent.
 			const slug = pathname.slice(1).replace(/\/$/, '');
+			// Only real visits count: HEAD requests and crawlers or preview
+			// bots still get their response, but never add a click.
+			const countsAsClick = method === 'GET' && !isBot(request.headers.get('User-Agent'));
 			const destination = redirects.get(slug);
 			if (destination) {
-				if (method === 'GET') {
+				if (countsAsClick) {
 					ctx.waitUntil(
 						recordClick(slug).catch((err) => console.error('[analytics] track failed', slug, err)),
 					);
@@ -65,7 +69,7 @@ export default {
 			// Landings: count the visit here, then serve their static HTML. There
 			// is no public tracking endpoint, so nothing outside can add clicks.
 			if (specialLandingSlugs.has(slug)) {
-				if (method === 'GET') {
+				if (countsAsClick) {
 					ctx.waitUntil(
 						recordClick(slug).catch((err) => console.error('[analytics] track failed', slug, err)),
 					);

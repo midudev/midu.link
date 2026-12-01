@@ -14,6 +14,7 @@ Acortador de URLs de [midudev](https://midu.dev). Construido con [Astro](https:/
 │   ├── data/
 │   │   └── links.json         # Todos los enlaces cortos
 │   ├── lib/
+│   │   ├── bots.ts            # User-Agents de crawlers y bots de preview
 │   │   ├── db.ts              # Contadores diarios en D1
 │   │   └── links.ts           # Map slug → URL
 │   ├── layouts/
@@ -44,6 +45,8 @@ Todas las páginas se prerenderizan y Cloudflare las sirve como assets estático
 - **Landing especial** (`/mwc`): el Worker cuenta la visita igual que un enlace corto y sirve el HTML estático.
 - **`/api/stats` y `/stats/<slug>`**: los renderiza Astro bajo demanda y el Worker guarda la respuesta en la caché del colo durante su `max-age` (30 s y 60 s), así que D1 recibe como mucho una consulta por colo y ventana.
 - Cualquier otra ruta: Astro responde con la página 404 prerenderizada.
+
+Los crawlers y los bots de preview (Googlebot, Bingbot, Slackbot, Twitterbot, `facebookexternalhit`, Discordbot, WhatsApp, TelegramBot, LinkedInBot) reciben el mismo `302` o la misma landing, pero no suman clics: la lista está en `src/lib/bots.ts`. Las peticiones `HEAD` tampoco cuentan.
 
 La homepage pinta un mini gráfico de 7 días + contadores de hoy y de la semana.
 
