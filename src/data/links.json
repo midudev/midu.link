@@ -200,6 +200,11 @@
     "created": "2026-02-16"
   },
   {
+    "slug": "cr",
+    "url": "https://coderabbit.link/midu-dev-004",
+    "created": "2026-12-02"
+  },
+  {
     "slug": "cs50ai",
     "url": "https://www.edx.org/es/course/cs50s-introduction-to-artificial-intelligence-with-python",
     "created": "2026-02-16"
@@ -983,6 +988,11 @@
     "slug": "trae",
     "url": "https://www.trae.ai/?utm_source=influencer&utm_medium=YouTube&utm_campaign=midulive",
     "created": "2026-02-16"
+  },
+  {
+    "slug": "trivia",
+    "url": "https://europe-samsung.com/smsdev/Noticias/Detalle/cuanto_sabes_de_ciberseguridad_e_ia_llega_una_nueva_edicion_del_reto_mas_esperado/918986c4-baea-47ff-ae44-2b663cefc9a4",
+    "created": "2026-12-07"
   },
   {
     "slug": "triviai",
