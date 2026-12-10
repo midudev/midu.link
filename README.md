@@ -26,6 +26,7 @@ Acortador de URLs de [midudev](https://midu.dev). Construido con [Astro](https:/
 │       └── api/
 │           └── stats.ts       # JSON de clicks (hoy + 7 días)
 ├── astro.config.mjs
+├── cloudflare.config.ts   # Config del Worker para `cf` (wrangler.jsonc se mantiene para Workers Builds)
 ├── wrangler.jsonc
 └── package.json
 ```
@@ -49,20 +50,20 @@ La homepage pinta un mini gráfico de 7 días + contadores de hoy y de la semana
 
 ## Landings especiales
 
-Algunos slugs no redirigen: son páginas propias. Basta con crear `src/pages/<slug>.astro`: el HTML prerenderizado se sirve como asset estático antes de llegar al Worker. Ejemplo: `midu.link/aws-nerdearla`. Para contar sus visitas, su slug tiene que estar en `specialLandings` (`src/lib/links.ts`) y su ruta en `assets.run_worker_first` (`wrangler.jsonc`): el Worker cuenta la visita y sirve el HTML estático. No hay ningún endpoint público para sumar clics.
+Algunos slugs no redirigen: son páginas propias. Basta con crear `src/pages/<slug>.astro`: el HTML prerenderizado se sirve como asset estático antes de llegar al Worker. Ejemplo: `midu.link/aws-nerdearla`. Para contar sus visitas, su slug tiene que estar en `specialLandings` (`src/lib/links.ts`) y su ruta en `assets.runWorkerFirst` (`cloudflare.config.ts`): el Worker cuenta la visita y sirve el HTML estático. No hay ningún endpoint público para sumar clics.
 
 ## Base de datos
 
 Los clics se guardan en D1 (binding `DB`, base de datos `midu-link`), en una tabla `clicks_daily` con un contador por slug y día UTC. No hay que configurar nada:
 
-- **En local**, `pnpm dev` y `pnpm preview` usan una copia SQLite en `.wrangler/state`, así que nunca tocan los datos de producción.
-- **En producción** se usa la base de datos `midu-link`, con su `database_id` fijado en `wrangler.jsonc`.
+- **En local**, `pnpm dev` y `pnpm preview` usan una copia SQLite en `.cloudflare/state`, así que nunca tocan los datos de producción.
+- **En producción** se usa la base de datos `midu-link`, con su `id` fijado en `cloudflare.config.ts`.
 - **La tabla** la crea el Worker en la primera consulta que no la encuentra.
 
 Para consultar los datos de producción:
 
 ```bash
-pnpm wrangler d1 execute DB --remote --command "SELECT * FROM clicks_daily ORDER BY day DESC LIMIT 20"
+pnpm cf d1 query 9e253029-8ea7-4453-ba3b-055a9bb4364b --sql "SELECT * FROM clicks_daily ORDER BY day DESC LIMIT 20"
 ```
 
 ## Comandos
@@ -73,6 +74,6 @@ pnpm wrangler d1 execute DB --remote --command "SELECT * FROM clicks_daily ORDER
 | `pnpm dev`     | Servidor de desarrollo (workerd) en `localhost:4321`       |
 | `pnpm build`   | Build de producción en `./dist/`                           |
 | `pnpm preview` | Preview del build en workerd, igual que en producción      |
-| `pnpm deploy`  | Build + `wrangler deploy` (Worker en el dominio midu.link) |
+| `pnpm deploy`  | Build + `cf deploy` (Worker en el dominio midu.link)       |
 
-`pnpm dev` y `pnpm build` ejecutan antes `wrangler types`, que genera `worker-configuration.d.ts` con los tipos de los bindings.
+`pnpm dev`, `pnpm build` y `pnpm deploy` ejecutan antes `cf workers types`, que genera `.cloudflare/types/index.d.ts` con los tipos de los bindings.

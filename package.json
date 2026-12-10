@@ -3,17 +3,19 @@
   "type": "module",
   "version": "0.0.1",
   "scripts": {
-    "dev": "wrangler types && astro dev",
-    "build": "wrangler types && astro build",
+    "dev": "cf workers types && astro dev",
+    "build": "cf workers types && astro build",
     "preview": "astro preview",
-    "deploy": "pnpm build && wrangler deploy",
+    "deploy": "cf workers types && cf deploy",
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "14.4.9",
+    "@astrojs/cloudflare": "15.0.0-beta.6",
     "astro": "7.4.13"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0",
+    "cf": "^1.0.0",
     "wrangler": "4.166.0"
   },
   "packageManager": "pnpm@12.16.1"
