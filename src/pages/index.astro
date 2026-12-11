@@ -16,6 +16,19 @@ const prettyUrl = (url: string) => {
 		return url;
 	}
 };
+
+const sections = [
+	{
+		id: 'special',
+		title: 'Landings especiales',
+		items: specialLandings.map(({ slug, label, created }) => ({ slug, target: label, created })),
+	},
+	{
+		id: 'links',
+		title: 'Enlaces cortos',
+		items: sortedLinks.map(({ slug, url, created }) => ({ slug, target: prettyUrl(url), created })),
+	},
+];
 ---
 
 <Layout preloadPixel>
@@ -23,9 +36,6 @@ const prettyUrl = (url: string) => {
 	<main>
 		<!-- Icons shared by every card: each one is a <use> instead of ~250 bytes of inline SVG. -->
 		<svg class="sprite" width="0" height="0" aria-hidden="true">
-			<symbol id="i-arrow" viewBox="0 0 24 24" fill="none">
-				<path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-			</symbol>
 			<symbol id="i-copy" viewBox="0 0 24 24" fill="none">
 				<rect x="9" y="9" width="11" height="11" rx="2.5" stroke="currentColor" stroke-width="2" />
 				<path d="M5 15V5.5A1.5 1.5 0 0 1 6.5 4H15" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
@@ -40,12 +50,16 @@ const prettyUrl = (url: string) => {
 			</svg>
 		</template>
 		<header>
-			<h1>midu.link</h1>
-			<p class="subtitle">
-				Acortador de URLs de <a href="https://midu.dev" target="_blank" rel="noopener noreferrer">midudev</a>
-			</p>
-			<p class="count">
-				<span id="count">{links.length + specialLandings.length}</span> enlaces disponibles
+			<h1><img src="/favicon.svg" width="56" height="56" alt="" />midu.link</h1>
+			<p class="byline">
+				<span aria-live="polite" aria-atomic="true">
+					<span id="count">{links.length + specialLandings.length}</span> <span id="unit">enlaces</span>
+				</span> de <a href="https://midu.dev" target="_blank" rel="noopener noreferrer">
+					midudev
+					<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+						<path d="M4 12 12 4M4 4h8v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+					</svg>
+				</a>
 			</p>
 		</header>
 
@@ -59,7 +73,7 @@ const prettyUrl = (url: string) => {
 					id="search"
 					type="search"
 					aria-label="Buscar enlace"
-					placeholder="Buscar por nombre o destino..."
+					placeholder="Buscar nombre o destino"
 					autocomplete="off"
 					spellcheck="false"
 					autofocus
@@ -72,7 +86,7 @@ const prettyUrl = (url: string) => {
 					A–Z
 				</button>
 				<button type="button" class="sort-btn" data-sort="clicks" aria-pressed="false">
-					Clicks
+					Clics
 				</button>
 				<button type="button" class="sort-btn" data-sort="created" aria-pressed="false">
 					Recientes
@@ -80,105 +94,50 @@ const prettyUrl = (url: string) => {
 			</div>
 		</div>
 
-		<section class="special-section" id="special-section" aria-labelledby="special-heading">
-			<div class="section-header">
-				<h2 id="special-heading" class="section-title">Landings especiales</h2>
-			</div>
-			<div class="links" id="special-list">
-				{specialLandings.map(({ slug, label, created }) => (
-					<div
-						class="link-card link-card--landing"
-						data-slug={slug}
-						data-target={label}
-						data-created={created}
-						data-week="0"
-					>
-						<a
-							href={`/${slug}`}
-							class="link-main"
-							target="_blank"
-							rel="noopener noreferrer"
+		{sections.map(({ id, title, items }) => (
+			<section id={`${id}-section`} aria-labelledby={`${id}-heading`}>
+				<div class="section-header">
+					<h2 id={`${id}-heading`}>{title}</h2>
+					<span>Clics en 7 días</span>
+				</div>
+				<div class="links" id={`${id}-list`}>
+					{items.map(({ slug, target, created }) => (
+						<div
+							class="link-card"
+							data-slug={slug}
+							data-created={created ?? '1970-01-01'}
+							data-week="0"
 						>
-							<span class="link-slug">
-								<span class="domain">midu.link/</span><span class="slug">{slug}</span>
-								<span class="landing-badge">Landing</span>
-							</span>
-							<span class="link-target">
-								<svg class="target-arrow" width="12" height="12" aria-hidden="true"><use href="#i-arrow" /></svg>
-								<span class="target-url">{label}</span>
-							</span>
-						</a>
-
-						<a
-							href={`/stats/${slug}`}
-							class="analytics"
-							aria-label={`Ver analíticas de midu.link/${slug}`}
-							data-analytics={slug}
-						>
-							<svg class="spark" viewBox="0 0 70 28" width="70" height="28" aria-hidden="true" preserveAspectRatio="none"></svg>
-							<span class="stat" title="Clicks últimos 7 días">
-								<span class="stat-value" data-week>—</span>
-								<span class="stat-label">7d</span>
-							</span>
-						</a>
-
-						<button class="copy" type="button" data-slug={slug} aria-label={`Copiar midu.link/${slug}`}>
-							<svg class="icon-copy" width="15" height="15" aria-hidden="true"><use href="#i-copy" /></svg>
-							<svg class="icon-check" width="15" height="15" aria-hidden="true"><use href="#i-check" /></svg>
-						</button>
-					</div>
-				))}
-			</div>
-		</section>
-
-		<section class="links" id="links-list">
-			{sortedLinks.map(({ slug, url, created }) => {
-				const target = prettyUrl(url);
-				const createdAt = created ?? '1970-01-01';
-				return (
-					<div
-						class="link-card"
-						data-slug={slug}
-						data-target={target}
-						data-created={createdAt}
-						data-week="0"
-					>
-						<a
-							href={`/${slug}`}
-							class="link-main"
-							target="_blank"
-							rel="nofollow noopener noreferrer"
-						>
-							<span class="link-slug">
-								<span class="domain">midu.link/</span><span class="slug">{slug}</span>
-							</span>
-							<span class="link-target">
-								<svg class="target-arrow" width="12" height="12" aria-hidden="true"><use href="#i-arrow" /></svg>
+							<a
+								href={`/${slug}`}
+								class="link-main"
+								title={target}
+								target="_blank"
+								rel={id === 'special' ? 'noopener noreferrer' : 'nofollow noopener noreferrer'}
+							>
+								<span class="slug">{slug}</span>
 								<span class="target-url">{target}</span>
-							</span>
-						</a>
+							</a>
 
-						<a
-							href={`/stats/${slug}`}
-							class="analytics"
-							aria-label={`Ver analíticas de midu.link/${slug}`}
-							data-analytics={slug}
-						>
-							<svg class="spark" viewBox="0 0 70 28" width="70" height="28" aria-hidden="true" preserveAspectRatio="none"></svg>
-							<span class="stat" title="Clicks últimos 7 días">
+							<a
+								href={`/stats/${slug}`}
+								class="analytics"
+								aria-label={`Ver analíticas de midu.link/${slug}`}
+								data-analytics={slug}
+							>
+								<svg class="spark" viewBox="0 0 70 28" width="70" height="28" aria-hidden="true" preserveAspectRatio="none"></svg>
 								<span class="stat-value" data-week>—</span>
-								<span class="stat-label">7d</span>
-							</span>
-						</a>
+							</a>
 
-						<button class="copy" type="button" data-slug={slug} aria-label={`Copiar midu.link/${slug}`}>
-							<svg class="icon-copy" width="15" height="15" aria-hidden="true"><use href="#i-copy" /></svg>
-							<svg class="icon-check" width="15" height="15" aria-hidden="true"><use href="#i-check" /></svg>
-						</button>
-					</div>
-				);
-			})}
-		</section>
+							<button class="copy" type="button" data-slug={slug} aria-label={`Copiar midu.link/${slug}`}>
+								<svg class="icon-copy" width="17" height="17" aria-hidden="true"><use href="#i-copy" /></svg>
+								<svg class="icon-check" width="17" height="17" aria-hidden="true"><use href="#i-check" /></svg>
+							</button>
+						</div>
+					))}
+				</div>
+			</section>
+		))}
 
 		<p id="no-results" class="no-results" hidden>
 			No se encontraron enlaces para <span id="query-echo"></span>
@@ -197,9 +156,11 @@ const prettyUrl = (url: string) => {
 
 	const search = $<HTMLInputElement>('#search')!;
 	const list = $<HTMLElement>('#links-list')!;
+	const linksSection = $<HTMLElement>('#links-section')!;
 	const specialSection = $<HTMLElement>('#special-section')!;
 	const specialList = $<HTMLElement>('#special-list')!;
 	const count = $<HTMLElement>('#count')!;
+	const unit = $<HTMLElement>('#unit')!;
 	const noResults = $<HTMLElement>('#no-results')!;
 	const queryEcho = $<HTMLElement>('#query-echo')!;
 	const sortGroup = $<HTMLElement>('.sort')!;
@@ -207,7 +168,7 @@ const prettyUrl = (url: string) => {
 	const searchIndex = cards.map((card) => ({
 		card,
 		slug: card.dataset.slug!.toLowerCase(),
-		target: card.dataset.target!.toLowerCase(),
+		target: $<HTMLAnchorElement>('.link-main', card)!.title.toLowerCase(),
 		special: specialList.contains(card),
 	}));
 
@@ -231,7 +192,9 @@ const prettyUrl = (url: string) => {
 		}
 
 		specialSection.hidden = visibleSpecial === 0;
+		linksSection.hidden = visible === visibleSpecial;
 		count.textContent = String(visible);
+		unit.textContent = visible === 1 ? 'enlace' : 'enlaces';
 		queryEcho.textContent = query ? `"${query}"` : '';
 		noResults.hidden = visible > 0;
 	};
@@ -525,150 +488,92 @@ const prettyUrl = (url: string) => {
 <!-- Global on purpose: these styles only ship with this page, and scoping would
      stamp a data-astro-cid attribute on every element of every card. -->
 <style is:global>
+	body {
+		background: var(--bg);
+	}
+
 	main {
-		max-width: 920px;
+		--secondary: #a3a1aa;
+		--rule: #232226;
+		--action: 2.75rem;
+		max-width: 1000px;
 		margin: 0 auto;
-		padding: 4rem 1.5rem 3rem;
-	}
-
-	/* ---------- Header ---------- */
-	header {
-		text-align: center;
-		margin-bottom: 2.5rem;
-	}
-
-	h1 {
-		font-family: var(--pixel);
-		font-size: clamp(2.75rem, 11vw, 4.25rem);
-		font-weight: 400;
-		line-height: 1;
-		letter-spacing: 0.01em;
-		color: var(--text);
-		margin-bottom: 1.1rem;
-	}
-
-	.subtitle {
-		color: var(--muted);
-		font-size: 0.9rem;
-	}
-
-	.subtitle a {
-		color: var(--text);
-		text-decoration: none;
-		border-bottom: 1px solid var(--border-hover);
-		transition: border-color 0.15s, color 0.15s;
-	}
-
-	.subtitle a:hover {
-		color: var(--accent);
-		border-color: var(--accent);
-	}
-
-	.count {
-		margin-top: 0.9rem;
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4ch;
-		padding: 0.3rem 0.7rem;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		background: var(--surface);
-		color: var(--muted);
-		font-size: 0.72rem;
-		letter-spacing: 0.02em;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.count #count {
-		color: var(--text);
-		font-weight: 600;
-	}
-
-	/* ---------- Toolbar: search + sort ---------- */
-	.toolbar {
-		position: sticky;
-		top: 0.75rem;
-		z-index: 10;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: stretch;
-		gap: 0.55rem;
-		margin-bottom: 1.25rem;
-	}
-
-	.search-wrapper {
-		flex: 1 1 16rem;
-		min-width: 0;
-		display: flex;
-		align-items: center;
-		gap: 0.65rem;
-		padding: 0 0.9rem;
-		border-radius: var(--radius);
-		background: rgba(16, 16, 16, 0.85);
-		border: 1px solid var(--border);
-		backdrop-filter: blur(12px);
-		transition: border-color 0.15s, box-shadow 0.15s;
-	}
-
-	.sort {
-		flex: 0 0 auto;
-		display: inline-flex;
-		align-items: center;
-		padding: 0.22rem;
-		border-radius: var(--radius);
-		background: rgba(16, 16, 16, 0.85);
-		border: 1px solid var(--border);
-		backdrop-filter: blur(12px);
-		gap: 0.15rem;
-	}
-
-	.sort-btn {
-		appearance: none;
-		border: none;
-		background: transparent;
-		color: var(--muted);
-		font-family: var(--mono);
-		font-size: 0.72rem;
-		font-weight: 500;
-		letter-spacing: 0.01em;
-		padding: 0.55rem 0.75rem;
-		border-radius: calc(var(--radius) - 4px);
-		cursor: pointer;
-		transition: color 0.15s, background 0.15s;
-		white-space: nowrap;
-	}
-
-	.sort-btn:hover {
-		color: var(--text);
-	}
-
-	.sort-btn.is-active {
-		color: var(--text);
-		background: var(--accent-soft);
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
-	}
-
-	.sort-btn:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 1px;
-	}
-
-	.search-wrapper:focus-within {
-		border-color: var(--accent);
-		box-shadow: 0 0 0 3px var(--accent-soft);
+		padding: 3.75rem 1.5rem 3rem;
 	}
 
 	.sprite {
 		position: absolute;
-		width: 0;
-		height: 0;
 		overflow: hidden;
+	}
+
+	header, .section-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	header {
+		margin-bottom: 2.5rem;
+	}
+
+	h1 {
+		display: flex;
+		align-items: center;
+		gap: 0.65rem;
+		font-family: var(--pixel);
+		font-size: clamp(2.5rem, 6vw, 3.5rem);
+		font-weight: 400;
+		line-height: 1;
+	}
+
+	h1 img {
+		width: 1.1em;
+		height: 1.1em;
+		margin-left: -0.07em;
+	}
+
+	.byline {
+		font-size: 0.82rem;
+		color: var(--secondary);
+	}
+
+	.byline a {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.15rem;
+		color: var(--text);
+		text-decoration: none;
+	}
+
+	.byline a:hover, .byline svg {
+		color: var(--accent);
+	}
+
+	/* Search and sorting share one baseline, including while scrolling. */
+	.toolbar {
+		position: sticky;
+		top: 0;
+		z-index: 10;
+		display: flex;
+		gap: 1.5rem;
+		background: var(--bg);
+		border-bottom: 1px solid #343339;
+	}
+
+	.search-wrapper {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		gap: 0.8rem;
+		position: relative;
+		color: var(--secondary);
 	}
 
 	.search-icon {
 		flex-shrink: 0;
-		color: var(--dim);
-		transition: color 0.15s;
+		width: 1.2rem;
+		height: 1.2rem;
 	}
 
 	.search-wrapper:focus-within .search-icon {
@@ -677,215 +582,171 @@ const prettyUrl = (url: string) => {
 
 	#search {
 		flex: 1;
-		width: 100%;
-		padding: 0.85rem 0;
+		min-width: 0;
+		padding: 1rem 0;
 		background: transparent;
 		border: none;
 		color: var(--text);
-		font-family: var(--mono);
-		font-size: 0.95rem;
+		font: inherit;
+		font-size: 1rem;
 		outline: none;
+		caret-color: var(--accent);
 	}
 
 	#search::placeholder {
-		color: var(--dim);
-	}
-
-	#search::-webkit-search-cancel-button {
-		-webkit-appearance: none;
-		appearance: none;
+		color: #8d8a95;
 	}
 
 	.kbd {
-		flex-shrink: 0;
-		min-width: 1.6rem;
-		height: 1.6rem;
-		display: grid;
-		place-items: center;
-		border: 1px solid var(--border-hover);
-		border-radius: 6px;
-		background: var(--bg);
-		color: var(--muted);
-		font-family: var(--mono);
-		font-size: 0.8rem;
+		color: var(--secondary);
+		font: 0.8rem var(--mono);
 	}
 
 	.search-wrapper:focus-within .kbd {
-		opacity: 0;
+		visibility: hidden;
 	}
 
-	/* ---------- Special Landings ---------- */
-	.special-section {
-		margin-bottom: 1.35rem;
+	.sort {
+		display: flex;
+		gap: 1.6rem;
 	}
 
-	.special-section[hidden] {
-		display: none;
+	.sort-btn {
+		position: relative;
+		min-height: 44px;
+		border: none;
+		background: none;
+		color: var(--secondary);
+		font: 500 0.85rem var(--mono);
+		cursor: pointer;
+		transition: color 0.15s;
+	}
+
+	.sort-btn:hover {
+		color: var(--text);
+	}
+
+	.sort-btn.is-active {
+		color: var(--accent);
+	}
+
+	.sort-btn.is-active::after, .search-wrapper:focus-within::after {
+		content: '';
+		position: absolute;
+		bottom: -1px;
+		left: 0;
+		right: 0;
+		height: 2px;
+		background: var(--accent);
+	}
+
+	.search-wrapper:focus-within::after {
+		height: 1px;
+		background: #7763ac;
+	}
+
+	a:focus-visible, button:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
 	}
 
 	.section-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		margin-bottom: 0.45rem;
-		padding: 0 0.25rem;
+		margin: 2.25rem 0 0.5rem;
+		padding-right: calc(var(--action) + 1.25rem);
+		color: var(--secondary);
+		font-size: 0.74rem;
 	}
 
-	.section-title {
+	h2 {
 		font-family: var(--pixel);
-		font-size: 0.78rem;
+		font-size: 1.12rem;
 		font-weight: 400;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--accent);
-	}
-
-	.link-card--landing {
-		border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
-		background: linear-gradient(
-			90deg,
-			color-mix(in srgb, var(--accent) 5%, var(--surface)),
-			var(--surface) 60%
-		);
-	}
-
-	.link-card--landing:hover {
-		border-color: color-mix(in srgb, var(--accent) 55%, var(--border-hover));
-	}
-
-	.landing-badge {
-		display: inline-flex;
-		align-items: center;
-		margin-left: 0.5rem;
-		padding: 0.1rem 0.45rem;
-		border-radius: 999px;
-		background: var(--accent-soft);
-		border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-		color: var(--accent);
-		font-family: var(--mono);
-		font-size: 0.65rem;
-		font-weight: 600;
-		letter-spacing: 0.03em;
-		text-transform: uppercase;
-		vertical-align: middle;
-	}
-
-	/* ---------- Links ---------- */
-	.links {
-		display: flex;
-		flex-direction: column;
-		gap: 0.35rem;
+		color: #b69bff;
 	}
 
 	.link-card {
 		display: flex;
 		align-items: stretch;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--border);
-		transition: background 0.15s, border-color 0.15s;
 		content-visibility: auto;
-		contain-intrinsic-size: auto 64px;
+		contain-intrinsic-size: auto 52px;
+		border-bottom: 1px solid var(--rule);
+		scroll-margin-top: 4rem;
 	}
 
 	.link-card[hidden] {
 		display: none;
 	}
 
-	.link-card:hover {
-		background: var(--surface-hover);
-		border-color: var(--border-hover);
-	}
-
 	.link-main {
 		flex: 1;
 		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		gap: 0.2rem;
-		padding: 0.65rem 1rem 0.65rem 1.2rem;
+		display: grid;
+		grid-template-columns: minmax(12.5rem, 27%) minmax(0, 1fr);
+		align-items: center;
+		gap: 1rem;
+		padding: 1rem 1.75rem 1rem 0;
 		text-decoration: none;
 		color: inherit;
-	}
-
-	.link-slug {
-		font-size: 1rem;
-		line-height: 1.2;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
-	.domain {
-		color: var(--dim);
 	}
 
 	.slug {
-		color: var(--text);
+		font-size: 0.96rem;
 		font-weight: 600;
-	}
-
-	.link-card:hover .slug {
-		color: var(--accent);
-	}
-
-	.link-target {
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		min-width: 0;
-		color: var(--muted);
-		font-size: 0.8rem;
 		line-height: 1.3;
+		overflow-wrap: anywhere;
+		transition: color 0.15s;
 	}
 
-	.target-arrow {
-		flex-shrink: 0;
-		color: var(--dim);
-		opacity: 0.7;
-		transition: color 0.15s, opacity 0.15s, transform 0.15s;
-	}
-
-	.link-card:hover .target-arrow {
+	.slug::before {
+		content: '/';
 		color: var(--accent);
-		opacity: 1;
-		transform: translateX(1px);
+		font-weight: 400;
+	}
+
+	.link-main:hover .slug, .analytics:hover, .copy:hover {
+		color: #c4b5fd;
 	}
 
 	.target-url {
-		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+		color: var(--secondary);
+		font-size: 0.85rem;
+		line-height: 1.45;
 	}
 
-	.link-card:hover .target-url {
-		color: color-mix(in srgb, var(--muted) 70%, var(--text));
+	#special-list .target-url {
+		font: 0.9rem/1.45 system-ui, sans-serif;
+		white-space: normal;
+		text-wrap: balance;
 	}
 
-	/* ---------- Analytics ---------- */
+	.link-main:hover .target-url {
+		color: var(--text);
+	}
+
 	.analytics {
-		flex-shrink: 0;
 		display: flex;
 		align-items: center;
-		gap: 0.7rem;
-		padding: 0 0.9rem 0 0.8rem;
-		border-left: 1px solid var(--border);
+		gap: 0.75rem;
+		padding-right: 1.25rem;
 		opacity: 0.5;
-		transition: opacity 0.2s, background 0.15s;
-		font-variant-numeric: tabular-nums;
+		transition: opacity 0.2s, color 0.15s;
 		text-decoration: none;
 		color: inherit;
-		cursor: pointer;
 	}
 
 	.analytics.is-loaded {
 		opacity: 1;
 	}
 
-	.analytics:hover {
-		background: var(--accent-soft);
+	.stat-value {
+		min-width: 4.5ch;
+		text-align: right;
+		font-size: 0.9rem;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
 	}
 
 	.spark {
@@ -916,46 +777,16 @@ const prettyUrl = (url: string) => {
 		fill: #c4b5fd;
 	}
 
-	.stat {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		gap: 0.05rem;
-		line-height: 1.15;
-		min-width: 2.2rem;
-	}
-
-	.stat-value {
-		color: var(--text);
-		font-size: 0.95rem;
-		font-weight: 600;
-		letter-spacing: -0.01em;
-	}
-
-	.stat-label {
-		color: var(--muted);
-		font-size: 0.65rem;
-		text-transform: lowercase;
-	}
-
-	/* ---------- Copy button ---------- */
 	.copy {
-		flex-shrink: 0;
-		width: 3.1rem;
+		width: var(--action);
+		min-height: 44px;
 		display: grid;
 		place-items: center;
 		border: none;
-		border-left: 1px solid var(--border);
-		border-radius: 0 var(--radius) var(--radius) 0;
 		background: transparent;
-		color: var(--dim);
+		color: #8d8a95;
 		cursor: pointer;
-		transition: color 0.15s, background 0.15s;
-	}
-
-	.copy:hover {
-		color: var(--text);
-		background: var(--accent-soft);
+		transition: color 0.15s;
 	}
 
 	.copy svg {
@@ -1001,67 +832,96 @@ const prettyUrl = (url: string) => {
 	}
 
 	footer a {
-		color: var(--dim);
+		color: var(--muted);
 		text-decoration: none;
 		font-size: 0.78rem;
 		transition: color 0.15s;
 	}
 
 	footer a:hover {
-		color: var(--muted);
+		color: var(--text);
 	}
 
 	/* ---------- Responsive ---------- */
+	@media (max-width: 820px) {
+		.link-card {
+			contain-intrinsic-size: auto 66px;
+		}
+
+		.link-main {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0.2rem;
+			padding: 0.8rem 1rem 0.8rem 0;
+		}
+	}
+
 	@media (max-width: 640px) {
 		main {
-			padding: 2.5rem 1rem 2rem;
+			padding: 2rem 1.15rem;
+		}
+
+		header {
+			flex-direction: column;
+			align-items: start;
+			gap: 0.65rem;
+			margin-bottom: 1.5rem;
+		}
+
+		.byline {
+			font-size: 0.8rem;
 		}
 
 		.toolbar {
 			flex-direction: column;
-			gap: 0.45rem;
+			gap: 0;
 		}
 
 		.sort {
-			width: 100%;
-			justify-content: stretch;
-		}
-
-		.sort-btn {
-			flex: 1;
-			text-align: center;
-			padding: 0.5rem 0.4rem;
-			font-size: 0.7rem;
-		}
-
-		.link-main {
-			padding: 0.55rem 0.75rem 0.55rem 1rem;
-			gap: 0.15rem;
-		}
-
-		.link-slug {
-			font-size: 0.95rem;
-		}
-
-		.link-target {
-			font-size: 0.75rem;
-		}
-
-		.analytics {
-			gap: 0.5rem;
-			padding: 0 0.65rem;
-		}
-
-		.stat-value {
-			font-size: 0.85rem;
+			justify-content: space-between;
 		}
 
 		.kbd {
 			display: none;
 		}
+
+		.section-header {
+			margin-top: 1.7rem;
+			padding-right: calc(var(--action) + 0.6rem);
+			font-size: 0.72rem;
+		}
+
+		h2 {
+			font-size: 1rem;
+		}
+
+		.link-card {
+			scroll-margin-top: 7rem;
+		}
+
+		.target-url {
+			font-size: 0.76rem;
+		}
+
+		.analytics {
+			gap: 0.5rem;
+			padding-right: 0.6rem;
+		}
+
+		#special-list .target-url {
+			font-size: 0.83rem;
+		}
+
+		.copy {
+			justify-items: end;
+			padding-right: 0.15rem;
+		}
 	}
 
 	@media (max-width: 420px) {
+		.section-header {
+			padding-right: 0;
+		}
+
 		.spark {
 			display: none;
 		}
