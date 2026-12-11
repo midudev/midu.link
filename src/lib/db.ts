@@ -78,41 +78,34 @@ export function lastNDays(n: number, from = new Date()): string[] {
  */
 export async function getStats(slugs?: string[]): Promise<Record<string, SlugStats>> {
 	const window = lastNDays(7);
-	const rows = await query(
+	// D1 returns at most seven rows. The day index also supplies the grouping order.
+	const rows = await query<{ day: string; counts: string }>(
 		`
-			SELECT slug, day, count
+			SELECT day, json_group_object(slug, count) AS counts
 			FROM clicks_daily
-			WHERE day >= ?
-			ORDER BY day ASC
+			WHERE day BETWEEN ? AND ?
+			GROUP BY day
 		`,
 		window[0]!,
+		window.at(-1)!,
 	);
 
-	const bySlug = new Map<string, Map<string, number>>();
+	const byDay = new Map<string, Record<string, number>>();
+	for (const row of rows) byDay.set(row.day, JSON.parse(row.counts));
 
-	for (const row of rows) {
-		const slug = String(row.slug);
-		const day = String(row.day);
-		const count = Number(row.count) || 0;
-		if (!bySlug.has(slug)) bySlug.set(slug, new Map());
-		bySlug.get(slug)!.set(day, count);
-	}
-
-	const targets = slugs ?? [...bySlug.keys()];
-	const out: Record<string, SlugStats> = {};
-	const today = window[window.length - 1]!;
+	const counts = window.map((day) => byDay.get(day));
+	const targets = slugs ?? new Set(counts.flatMap((row) => row ? Object.keys(row) : []));
+	const out: Record<string, SlugStats> = Object.create(null);
 
 	for (const slug of targets) {
-		const map = bySlug.get(slug);
-		const days = window.map((day) => ({
-			day,
-			count: map?.get(day) ?? 0,
-		}));
-		const week = days.reduce((sum, d) => sum + d.count, 0);
+		const days = window.map((day, i) => {
+			const row = counts[i];
+			return { day, count: row && Object.hasOwn(row, slug) ? row[slug]! : 0 };
+		});
 		out[slug] = {
 			days,
-			today: map?.get(today) ?? 0,
-			week,
+			today: days.at(-1)!.count,
+			week: days.reduce((sum, d) => sum + d.count, 0),
 		};
 	}
 
@@ -120,7 +113,7 @@ export async function getStats(slugs?: string[]): Promise<Record<string, SlugSta
 }
 
 export type SlugAnalytics = {
-	/** Daily series oldest → newest (filled zeros for missing days in range). */
+	/** Last 30 UTC days, oldest → newest, including days with no clicks. */
 	days: DayCount[];
 	today: number;
 	week: number;
@@ -133,81 +126,51 @@ export type SlugAnalytics = {
 	peak: DayCount | null;
 };
 
-/**
- * Full analytics for a single slug: daily history (up to `maxDays`) + rollups.
- */
-export async function getSlugAnalytics(slug: string, maxDays = 90): Promise<SlugAnalytics> {
-	const empty: SlugAnalytics = {
-		days: lastNDays(Math.min(maxDays, 7)).map((day) => ({ day, count: 0 })),
-		today: 0,
-		week: 0,
-		month: 0,
-		total: 0,
-		firstDay: null,
-		peak: null,
-	};
+type AnalyticsRow = {
+	firstDay: string | null;
+	total: number;
+	peakDay: string | null;
+	peakCount: number | null;
+	recent: string;
+};
 
-	const rows = await query(
+/** Keep the full history in D1 and return only the 30 daily counts used by the page. */
+export async function getSlugAnalytics(slug: string): Promise<SlugAnalytics> {
+	const window = lastNDays(30);
+	// Resolve ties with the earliest peak day, just like the original chronological scan.
+	const rows = await query<AnalyticsRow>(
 		`
-			SELECT day, count
-			FROM clicks_daily
-			WHERE slug = ?
-			ORDER BY day ASC
+			WITH summary AS (
+				SELECT MIN(day) AS firstDay, COALESCE(SUM(count), 0) AS total, MAX(count) AS peakCount,
+					json_group_object(day, count) FILTER (WHERE day BETWEEN ? AND ?) AS recent
+				FROM clicks_daily
+				WHERE slug = ?
+			)
+			SELECT summary.*, (
+				SELECT MIN(day) FROM clicks_daily
+				WHERE slug = ? AND count = summary.peakCount
+			) AS peakDay
+			FROM summary
 		`,
+		window[0]!,
+		window.at(-1)!,
+		slug,
 		slug,
 	);
 
-	if (rows.length === 0) {
-		// Still return a 7-day zero window so the chart has structure.
-		return {
-			...empty,
-			days: lastNDays(7).map((day) => ({ day, count: 0 })),
-		};
-	}
-
-	const map = new Map<string, number>();
-	let total = 0;
-	let firstDay: string | null = null;
-	let peak: DayCount | null = null;
-
-	for (const row of rows) {
-		const day = String(row.day);
-		const count = Number(row.count) || 0;
-		map.set(day, count);
-		total += count;
-		if (!firstDay) firstDay = day;
-		if (!peak || count > peak.count) peak = { day, count };
-	}
-
-	const todayKey = utcDay();
-	const weekKeys = lastNDays(7);
-	const monthKeys = lastNDays(30);
-
-	// Chart window: from first recorded day (capped at maxDays) through today.
-	const spanStart = firstDay!;
-	const startCandidate = lastNDays(maxDays)[0]!;
-	const chartFrom = spanStart > startCandidate ? spanStart : startCandidate;
-
-	const days: DayCount[] = [];
-	{
-		const cursor = new Date(`${chartFrom}T00:00:00.000Z`);
-		const end = new Date(`${todayKey}T00:00:00.000Z`);
-		while (cursor <= end) {
-			const day = utcDay(cursor);
-			days.push({ day, count: map.get(day) ?? 0 });
-			cursor.setUTCDate(cursor.getUTCDate() + 1);
-		}
-	}
-
-	const sumKeys = (keys: string[]) => keys.reduce((s, d) => s + (map.get(d) ?? 0), 0);
+	// The aggregate always returns one row, even for a slug without clicks.
+	const { firstDay, total, peakDay, peakCount, recent } = rows[0]!;
+	const counts: Record<string, number> = JSON.parse(recent);
+	const days = window.map((day) => ({ day, count: counts[day] ?? 0 }));
+	const sum = (total: number, day: DayCount) => total + day.count;
 
 	return {
 		days,
-		today: map.get(todayKey) ?? 0,
-		week: sumKeys(weekKeys),
-		month: sumKeys(monthKeys),
+		today: days.at(-1)!.count,
+		week: days.slice(-7).reduce(sum, 0),
+		month: days.reduce(sum, 0),
 		total,
 		firstDay,
-		peak,
+		peak: peakDay && peakCount !== null ? { day: peakDay, count: peakCount } : null,
 	};
 }

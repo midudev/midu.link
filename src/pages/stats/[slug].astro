@@ -3,7 +3,7 @@ export const prerender = false;
 
 import Layout from '../../layouts/Layout.astro';
 import { trackableBySlug } from '../../lib/links';
-import { getSlugAnalytics, lastNDays } from '../../lib/db';
+import { getSlugAnalytics } from '../../lib/db';
 
 const slug = Astro.params.slug ?? '';
 const destination = trackableBySlug.get(slug);
@@ -12,7 +12,7 @@ if (!slug || !destination) {
 	return Astro.redirect('/');
 }
 
-const stats = await getSlugAnalytics(slug, 90);
+const stats = await getSlugAnalytics(slug);
 
 // `src/worker.ts` shares this page from the colo cache for max-age.
 Astro.response.headers.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
@@ -51,13 +51,7 @@ const formatCount = (n: number) => {
 	return String(n);
 };
 
-// Always a fixed 30-day window so the chart looks identical regardless of history.
-const CHART_DAYS = 30;
-const byDay = new Map(stats.days.map((d) => [d.day, d.count]));
-const chartDays = lastNDays(CHART_DAYS).map((day) => ({
-	day,
-	count: byDay.get(day) ?? 0,
-}));
+const chartDays = stats.days;
 const maxCount = Math.max(...chartDays.map((d) => d.count), 1);
 
 // Daily table newest first (same fixed window)
@@ -105,7 +99,7 @@ const description = `Clicks y estadísticas de ${shortUrl} → ${target}`;
 
 		<section class="panel chart-panel">
 			<div class="panel-head">
-				<h2>Últimos {CHART_DAYS} días</h2>
+				<h2>Últimos {chartDays.length} días</h2>
 				{stats.peak && stats.peak.count > 0 && (
 					<p class="panel-meta">
 						Pico: <strong>{formatCount(stats.peak.count)}</strong> el {formatFull(stats.peak.day)}
@@ -116,7 +110,7 @@ const description = `Clicks y estadísticas de ${shortUrl} → ${target}`;
 			<div
 				class="chart"
 				role="img"
-				aria-label={`Gráfico de clicks de los últimos ${CHART_DAYS} días`}
+				aria-label={`Gráfico de clicks de los últimos ${chartDays.length} días`}
 			>
 				{
 					chartDays.map((d, i) => {
@@ -191,9 +185,9 @@ const description = `Clicks y estadísticas de ${shortUrl} → ${target}`;
 						</thead>
 						<tbody>
 							{
-								tableDays.map((d) => {
+								tableDays.map((d, i) => {
 									const pct = maxCount > 0 ? (d.count / maxCount) * 100 : 0;
-									const isToday = d.day === stats.days[stats.days.length - 1]?.day;
+									const isToday = i === 0;
 									return (
 										<tr class:list={[{ 'is-today': isToday }]}>
 											<td>

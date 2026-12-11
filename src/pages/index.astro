@@ -34,6 +34,11 @@ const prettyUrl = (url: string) => {
 				<path d="m5 12 4.5 4.5L19 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
 			</symbol>
 		</svg>
+		<template id="spark-template">
+			<svg>
+				{SPARK_BARS.map((x) => <rect class="spark-bar" x={x} y="24" width="6" height="2" rx="1.5" />)}
+			</svg>
+		</template>
 		<header>
 			<h1>midu.link</h1>
 			<p class="subtitle">
@@ -110,9 +115,7 @@ const prettyUrl = (url: string) => {
 							aria-label={`Ver analíticas de midu.link/${slug}`}
 							data-analytics={slug}
 						>
-							<svg class="spark" viewBox="0 0 70 28" width="70" height="28" aria-hidden="true" preserveAspectRatio="none">
-								{SPARK_BARS.map((x) => <rect class="spark-bar" x={x} y="24" width="6" height="2" rx="1.5" />)}
-							</svg>
+							<svg class="spark" viewBox="0 0 70 28" width="70" height="28" aria-hidden="true" preserveAspectRatio="none"></svg>
 							<span class="stat" title="Clicks últimos 7 días">
 								<span class="stat-value" data-week>—</span>
 								<span class="stat-label">7d</span>
@@ -161,9 +164,7 @@ const prettyUrl = (url: string) => {
 							aria-label={`Ver analíticas de midu.link/${slug}`}
 							data-analytics={slug}
 						>
-							<svg class="spark" viewBox="0 0 70 28" width="70" height="28" aria-hidden="true" preserveAspectRatio="none">
-								{SPARK_BARS.map((x) => <rect class="spark-bar" x={x} y="24" width="6" height="2" rx="1.5" />)}
-							</svg>
+							<svg class="spark" viewBox="0 0 70 28" width="70" height="28" aria-hidden="true" preserveAspectRatio="none"></svg>
 							<span class="stat" title="Clicks últimos 7 días">
 								<span class="stat-value" data-week>—</span>
 								<span class="stat-label">7d</span>
@@ -202,8 +203,13 @@ const prettyUrl = (url: string) => {
 	const noResults = $<HTMLElement>('#no-results')!;
 	const queryEcho = $<HTMLElement>('#query-echo')!;
 	const sortGroup = $<HTMLElement>('.sort')!;
-	const allCards = () => $$<HTMLElement>('.link-card');
-	const total = allCards().length;
+	const cards = $$<HTMLElement>('.link-card');
+	const searchIndex = cards.map((card) => ({
+		card,
+		slug: card.dataset.slug!.toLowerCase(),
+		target: card.dataset.target!.toLowerCase(),
+		special: specialList.contains(card),
+	}));
 
 	type SortMode = 'alpha' | 'clicks' | 'created';
 	const SORT_KEY = 'midu.link.sort';
@@ -215,19 +221,17 @@ const prettyUrl = (url: string) => {
 		let visible = 0;
 		let visibleSpecial = 0;
 
-		for (const card of allCards()) {
-			const slug = card.dataset.slug!.toLowerCase();
-			const target = card.dataset.target!.toLowerCase();
-			const matches = !query || slug.includes(query) || target.includes(query);
-			card.hidden = !matches;
-			if (matches) {
+		for (const { card, slug, target, special } of searchIndex) {
+			const hidden = query !== '' && !slug.includes(query) && !target.includes(query);
+			if (card.hidden !== hidden) card.hidden = hidden;
+			if (!hidden) {
 				visible++;
-				if (specialList.contains(card)) visibleSpecial++;
+				if (special) visibleSpecial++;
 			}
 		}
 
 		specialSection.hidden = visibleSpecial === 0;
-		count.textContent = String(query ? visible : total);
+		count.textContent = String(visible);
 		queryEcho.textContent = query ? `"${query}"` : '';
 		noResults.hidden = visible > 0;
 	};
@@ -251,6 +255,8 @@ const prettyUrl = (url: string) => {
 			return a.dataset.slug!.localeCompare(b.dataset.slug!);
 		});
 
+		// The static list is already alphabetical on the first visit.
+		if (items.every((card, i) => card === container.children[i])) return;
 		const frag = document.createDocumentFragment();
 		for (const card of items) frag.appendChild(card);
 		container.appendChild(frag);
@@ -259,7 +265,6 @@ const prettyUrl = (url: string) => {
 	const applySort = (mode: SortMode) => {
 		sortContainer(specialList, mode);
 		sortContainer(list, mode);
-		runFilter();
 	};
 
 	const setSort = (mode: SortMode, { persist = true } = {}) => {
@@ -304,8 +309,7 @@ const prettyUrl = (url: string) => {
 			? (localStorage.getItem(SORT_KEY) as SortMode)
 			: 'alpha';
 	setSort(initialSort, { persist: false });
-	// Sync UI + filter after initial sort
-	runFilter();
+	if (search.value) runFilter();
 
 	// Keyboard: "/" focuses search, Escape clears it
 	document.addEventListener('keydown', (e) => {
@@ -399,7 +403,7 @@ const prettyUrl = (url: string) => {
 		}, 40);
 	}
 
-	/** Stats painted into each sparkline, read back by the delegated hover below. */
+	/** Shared by deferred rendering and the delegated hover handler. */
 	const sparkStats = new WeakMap<SVGSVGElement, SlugStats>();
 	let hoverBar: Element | null = null;
 
@@ -446,27 +450,38 @@ const prettyUrl = (url: string) => {
 		});
 	}
 
-	function paintSpark(root: HTMLElement, stats: SlugStats) {
-		const spark = $<SVGSVGElement>('.spark', root);
-		if (!spark) return;
+	const sparkTemplate = $<HTMLTemplateElement>('#spark-template')!.content.querySelector('svg')!;
+
+	function paintSpark(spark: SVGSVGElement) {
+		const stats = sparkStats.get(spark)!;
 		const counts = stats.days.map((d) => d.count);
 		const max = Math.max(...counts, 1);
 
-		Array.from(spark.children).forEach((bar, i) => {
+		const bars = Array.from(sparkTemplate.children, (rect, i) => {
+			const bar = rect.cloneNode() as SVGRectElement;
 			const value = counts[i] ?? 0;
 			const h = value === 0 ? BAR_MIN : Math.max(BAR_MIN, Math.round((value / max) * BAR_MAX));
 			bar.setAttribute('y', String(SPARK_H - h));
 			bar.setAttribute('height', String(h));
 			bar.classList.toggle('is-today', i === counts.length - 1);
 			bar.classList.toggle('has-clicks', value > 0);
+			return bar;
 		});
-		sparkStats.set(spark, stats);
-
-		const weekEl = $('[data-week]', root);
-		if (weekEl) weekEl.textContent = formatCount(stats.week);
-
-		root.classList.add('is-loaded');
+		spark.append(...bars);
 	}
+
+	// Hidden sparks stay empty on small screens. Observe once, including after a resize.
+	function onSparkVisible(entries: IntersectionObserverEntry[], observer: IntersectionObserver) {
+		for (const entry of entries) {
+			if (!entry.isIntersecting) continue;
+			observer.unobserve(entry.target);
+			paintSpark(entry.target as SVGSVGElement);
+		}
+	}
+
+	const observer = typeof IntersectionObserver === 'undefined'
+		? null
+		: new IntersectionObserver(onSparkVisible, { rootMargin: '300px 0px' });
 
 	async function loadStats() {
 		try {
@@ -474,7 +489,7 @@ const prettyUrl = (url: string) => {
 			if (!res.ok) return;
 			const data = (await res.json()) as Record<string, SlugStats>;
 
-			for (const card of allCards()) {
+			for (const card of cards) {
 				const slug = card.dataset.slug!;
 				const panel = $<HTMLElement>('[data-analytics]', card);
 				if (!panel) continue;
@@ -484,7 +499,16 @@ const prettyUrl = (url: string) => {
 					week: 0,
 				};
 				card.dataset.week = String(stats.week);
-				paintSpark(panel, stats);
+				const weekEl = $('[data-week]', panel);
+				if (weekEl) weekEl.textContent = formatCount(stats.week);
+				panel.classList.add('is-loaded');
+
+				const spark = $<SVGSVGElement>('.spark', panel);
+				if (spark) {
+					sparkStats.set(spark, stats);
+					if (observer) observer.observe(spark);
+					else paintSpark(spark);
+				}
 			}
 
 			// Re-apply when sorting by clicks so numbers land in the right order
@@ -868,6 +892,10 @@ const prettyUrl = (url: string) => {
 		display: block;
 		overflow: visible;
 		flex-shrink: 0;
+	}
+
+	.spark:empty {
+		background: radial-gradient(ellipse 3px 1px at 5px 25px, var(--dim) 90%, transparent) 0 0 / 10px 28px;
 	}
 
 	.spark-bar {

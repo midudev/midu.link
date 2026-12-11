@@ -10,7 +10,7 @@ Acortador de URLs de [midudev](https://midu.dev). Construido con [Astro](https:/
 │   └── _headers               # Cabeceras de seguridad y Cache-Control de los assets
 ├── src/
 │   ├── assets/fonts/          # Geist Mono, Geist Pixel y Geist (subset latino, vía la API de fuentes de Astro)
-│   ├── worker.ts              # Entrypoint del Worker: 302 + analytics, caché de stats
+│   ├── worker.ts              # Redirecciones, registro de clics, /api/stats y caché
 │   ├── data/
 │   │   └── links.json         # Todos los enlaces cortos
 │   ├── lib/
@@ -22,9 +22,7 @@ Acortador de URLs de [midudev](https://midu.dev). Construido con [Astro](https:/
 │       ├── index.astro        # Homepage con sparklines
 │       ├── 404.astro
 │       ├── aws-nerdearla.astro # Landing especial (ruta estática, sin redirect)
-│       ├── stats/[slug].astro # Analíticas de un enlace (on demand)
-│       └── api/
-│           └── stats.ts       # JSON de clicks (hoy + 7 días)
+│       └── stats/[slug].astro # Analíticas de un enlace bajo demanda
 ├── astro.config.mjs
 ├── cloudflare.config.ts   # Config del Worker para `cf` (wrangler.jsonc se mantiene para Workers Builds)
 ├── wrangler.jsonc
@@ -39,14 +37,17 @@ Los enlaces se definen en `src/data/links.json`. Cada entrada tiene un `slug` y 
 { "slug": "youtube", "url": "https://www.youtube.com/channel/UC8LeXCWOalN8SxlrPcG-PaQ" }
 ```
 
-Todas las páginas se prerenderizan y Cloudflare las sirve como assets estáticos (gratis, sin ejecutar el Worker). Solo llegan a `src/worker.ts` las peticiones que no coinciden con ningún archivo y las de las landings especiales:
+Cloudflare sirve la portada y los archivos estáticos directamente. Las peticiones que no coinciden con ningún archivo y las de las landings especiales llegan a `src/worker.ts`. El Worker carga Astro bajo demanda.
 
 - **Enlace corto** (`/youtube`): el Worker resuelve el slug en memoria y responde `302` sin pasar por Astro. El contador diario se incrementa en D1 después de responder (`ctx.waitUntil`): el redirect **nunca** espera a la base de datos.
 - **Landing especial** (`/mwc`): el Worker cuenta la visita igual que un enlace corto y sirve el HTML estático.
-- **`/api/stats` y `/stats/<slug>`**: los renderiza Astro bajo demanda y el Worker guarda la respuesta en la caché del colo durante su `max-age` (30 s y 60 s), así que D1 recibe como mucho una consulta por colo y ventana.
+- **`/api/stats`** devuelve JSON directamente desde el Worker. D1 agrupa los contadores de la última semana por día UTC y el Worker completa los días sin clics con ceros. La respuesta se guarda 30 segundos y comparte caché con `/api/stats/`.
+- **`/stats/<slug>`** usa Astro para renderizar los últimos 30 días y el resumen histórico. La página se guarda 60 segundos. Las variantes con y sin barra final tienen URL canónicas distintas y se guardan por separado.
 - Cualquier otra ruta: Astro responde con la página 404 prerenderizada.
 
-La homepage pinta un mini gráfico de 7 días + contadores de hoy y de la semana.
+En ambas rutas de estadísticas, `GET` y `HEAD` comparten caché e ignoran los parámetros de consulta. Cuando falta una entrada, las peticiones simultáneas a la misma clave dentro de una instancia del Worker esperan a que la primera termine de guardarla. Otras instancias pueden consultar D1 en paralelo.
+
+La portada muestra los totales semanales y dibuja cada gráfico de siete días cuando se acerca a la zona visible.
 
 ## Landings especiales
 

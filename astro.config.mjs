@@ -2,9 +2,8 @@
 import { defineConfig, fontProviders } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
 
-// Every page is prerendered and served as a free static asset. Only requests
-// that match no file reach the Worker (`src/worker.ts`): short-link redirects
-// are answered there before Astro runs; /api/* and /stats/* render on demand.
+// Only /stats/* renders on demand. The Worker serves redirects and /api/stats
+// directly and counts visits to selected static landings.
 export default defineConfig({
 	site: 'https://midu.link',
 	trailingSlash: 'ignore',

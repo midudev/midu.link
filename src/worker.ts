@@ -1,9 +1,8 @@
-import { handle } from '@astrojs/cloudflare/handler';
-import { recordClick } from './lib/db';
-import { linksBySlug, specialLandingSlugs } from './lib/links';
+import { getStats, recordClick } from './lib/db';
+import { allTrackableSlugs, linksBySlug, specialLandingSlugs } from './lib/links';
 
-/** On-demand routes whose responses may be shared from the colo cache. */
-const EDGE_CACHED = /^\/(?:api\/stats|stats\/[^/]+)\/?$/;
+const STATS_API = '/api/stats';
+const STATS_PAGE = /^\/stats\/[^/]+\/?$/;
 
 /** slug → destination, normalized once per isolate as Response.redirect would. */
 const redirects = new Map([...linksBySlug].map(([slug, url]) => [slug, new URL(url).href]));
@@ -32,6 +31,54 @@ function secure(response: Response): Response {
 		else if (name === 'Content-Security-Policy' && !current.includes(value)) secured.headers.append(name, value);
 	}
 	return secured;
+}
+
+// Keep Astro out of the redirect, landing and JSON paths, even on a cold start.
+async function render(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+	const { handle } = await import('@astrojs/cloudflare/handler');
+	return secure(await handle(request, env, ctx));
+}
+
+async function weeklyStats(): Promise<Response> {
+	try {
+		const stats = await getStats(allTrackableSlugs);
+		return secure(Response.json(stats, {
+			headers: { 'Cache-Control': 'public, max-age=30, stale-while-revalidate=60' },
+		}));
+	} catch (err) {
+		console.error('[analytics] stats failed', err);
+		return secure(new Response(null, { status: 500, headers: { 'Cache-Control': 'no-store' } }));
+	}
+}
+
+// Only share completion signals within an isolate. Each request reads its own
+// response stream, and the first caller can stream while the cache is filled.
+const filling = new Map<string, Promise<void>>();
+
+async function cachedStats(key: string, load: () => Promise<Response>, ctx: ExecutionContext): Promise<Response> {
+	const cache = await caches.open('ssr');
+	const hit = await cache.match(key);
+	if (hit) return hit;
+
+	const pending = filling.get(key);
+	if (pending) {
+		await pending;
+		const fresh = await cache.match(key);
+		if (fresh) return fresh;
+		// A redirect, failed render or failed cache write must not block a retry.
+		return load();
+	}
+
+	const response = load();
+	const fill = response.then((res) => {
+		if (res.status === 200 && /\bmax-age=\d/.test(res.headers.get('Cache-Control') ?? '')) {
+			return cache.put(key, res.clone());
+		}
+	}).catch((err) => console.error('[analytics] cache fill failed', err))
+		.finally(() => filling.delete(key));
+	filling.set(key, fill);
+	ctx.waitUntil(fill);
+	return response;
 }
 
 /**
@@ -73,22 +120,19 @@ export default {
 				return env.ASSETS.fetch(request);
 			}
 
-			// Stats query D1: share one response per colo for its max-age.
-			// The key drops the query string so `?x=` can't bypass the cache.
-			if (method === 'GET' && EDGE_CACHED.test(pathname)) {
-				const cache = await caches.open('ssr');
-				const key = new Request(origin + pathname);
-				const hit = await cache.match(key);
-				if (hit) return hit;
-
-				const response = secure(await handle(request, env, ctx));
-				if (response.status === 200 && /\bmax-age=\d/.test(response.headers.get('Cache-Control') ?? '')) {
-					ctx.waitUntil(cache.put(key, response.clone()));
-				}
-				return response;
+			// Ignore query strings. Only the API aliases share a key: HTML contains a canonical URL.
+			const isApi = pathname === STATS_API || pathname === '/api/stats/';
+			if (isApi || STATS_PAGE.test(pathname)) {
+				const key = origin + (isApi ? STATS_API : pathname);
+				const response = await cachedStats(key, isApi ? weeklyStats : () => {
+					// A cold HEAD also fills the GET cache with a complete page.
+					const get = method === 'HEAD' ? new Request(request, { method: 'GET' }) : request;
+					return render(get, env, ctx);
+				}, ctx);
+				return method === 'HEAD' ? new Response(null, response) : response;
 			}
 		}
 
-		return secure(await handle(request, env, ctx));
+		return render(request, env, ctx);
 	},
 } satisfies ExportedHandler<Env>;
