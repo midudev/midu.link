@@ -1,5 +1,6 @@
 import { getStats, recordClick } from './lib/db';
 import { allTrackableSlugs, linksBySlug, specialLandingSlugs } from './lib/links';
+import { openInYouTubeApp } from './lib/youtube';
 
 const STATS_API = '/api/stats';
 const STATS_PAGE = /^\/stats\/[^/]+\/?$/;
@@ -102,6 +103,10 @@ export default {
 						recordClick(slug).catch((err) => console.error('[analytics] track failed', slug, err)),
 					);
 				}
+				// YouTube links open the native app on phones and tablets.
+				const appPage = openInYouTubeApp(destination, request);
+				if (appPage) return secure(appPage);
+
 				// Most visitors only ever see this 302: it carries HSTS too.
 				return new Response(null, {
 					status: 302,

@@ -15,7 +15,8 @@ Acortador de URLs de [midudev](https://midu.dev). Construido con [Astro](https:/
 │   │   └── links.json         # Todos los enlaces cortos
 │   ├── lib/
 │   │   ├── db.ts              # Contadores diarios en D1
-│   │   └── links.ts           # Map slug → URL
+│   │   ├── links.ts           # Map slug → URL
+│   │   └── youtube.ts         # Abre los enlaces de YouTube en la app (Android e iOS)
 │   ├── layouts/
 │   │   └── Layout.astro
 │   └── pages/
@@ -40,6 +41,7 @@ Los enlaces se definen en `src/data/links.json`. Cada entrada tiene un `slug` y 
 Cloudflare sirve la portada y los archivos estáticos directamente. Las peticiones que no coinciden con ningún archivo y las de las landings especiales llegan a `src/worker.ts`. El Worker carga Astro bajo demanda.
 
 - **Enlace corto** (`/youtube`): el Worker resuelve el slug en memoria y responde `302` sin pasar por Astro. El contador diario se incrementa en D1 después de responder (`ctx.waitUntil`): el redirect **nunca** espera a la base de datos.
+- **Enlace corto a YouTube** (`/git`): en Android e iOS, el Worker responde con una página mínima que abre la app de YouTube (vídeos, listas y canales) y, si no está instalada, va a la web. En escritorio y para los bots es un `302` normal. Es automático: basta con poner la URL de YouTube en `links.json`.
 - **Landing especial** (`/mwc`): el Worker cuenta la visita igual que un enlace corto y sirve el HTML estático.
 - **`/api/stats`** devuelve JSON directamente desde el Worker. D1 agrupa los contadores de la última semana por día UTC y el Worker completa los días sin clics con ceros. La respuesta se guarda 30 segundos y comparte caché con `/api/stats/`.
 - **`/stats/<slug>`** usa Astro para renderizar los últimos 30 días y el resumen histórico. La página se guarda 60 segundos. Las variantes con y sin barra final tienen URL canónicas distintas y se guardan por separado.
