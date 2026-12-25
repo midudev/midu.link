@@ -15,7 +15,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.3",
-    "cf": "^1.1.0"
+    "cf": "^1.2.0"
   },
   "packageManager": "pnpm@12.16.1"
 }
