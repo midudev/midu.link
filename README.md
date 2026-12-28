@@ -59,24 +59,24 @@ Algunos slugs no redirigen: son páginas propias. Basta con crear `src/pages/<sl
 
 Los clics se guardan en D1 (binding `DB`, base de datos `midu-link`), en una tabla `clicks_daily` con un contador por slug y día UTC. No hay que configurar nada:
 
-- **En local**, `pnpm dev` y `pnpm preview` usan una copia SQLite en `.cloudflare/state`, así que nunca tocan los datos de producción.
+- **En local**, `bun run dev` y `bun run preview` usan una copia SQLite en `.cloudflare/state`, así que nunca tocan los datos de producción.
 - **En producción** se usa la base de datos `midu-link`, con su `id` fijado en `cloudflare.config.ts`.
 - **La tabla** la crea el Worker en la primera consulta que no la encuentra.
 
 Para consultar los datos de producción:
 
 ```bash
-pnpm cf d1 query 9e253029-8ea7-4453-ba3b-055a9bb4364b --sql "SELECT * FROM clicks_daily ORDER BY day DESC LIMIT 20"
+bun run cf d1 query 9e253029-8ea7-4453-ba3b-055a9bb4364b --sql "SELECT * FROM clicks_daily ORDER BY day DESC LIMIT 20"
 ```
 
 ## Comandos
 
 | Comando        | Acción                                                     |
 | :------------- | :--------------------------------------------------------- |
-| `pnpm install` | Instala dependencias                                       |
-| `pnpm dev`     | Servidor de desarrollo (workerd) en `localhost:4321`       |
-| `pnpm build`   | Build de producción en `./dist/`                           |
-| `pnpm preview` | Preview del build en workerd, igual que en producción      |
-| `pnpm deploy`  | Build + `cf deploy` (Worker en el dominio midu.link)       |
+| `bun install` | Instala dependencias                                       |
+| `bun run dev`  | Servidor de desarrollo (workerd) en `localhost:4321`       |
+| `bun run build` | Build de producción en `./dist/`                           |
+| `bun run preview` | Preview del build en workerd, igual que en producción      |
+| `bun run deploy` | Build + `cf deploy` (Worker en el dominio midu.link)       |
 
-`pnpm dev`, `pnpm build` y `pnpm deploy` ejecutan antes `cf workers types`, que genera `.cloudflare/types/index.d.ts` con los tipos de los bindings.
+`bun run dev`, `bun run build` y `bun run deploy` ejecutan antes `cf workers types`, que genera `.cloudflare/types/index.d.ts` con los tipos de los bindings.
